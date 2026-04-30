@@ -134,7 +134,17 @@ void logStatus(const DeskStatus& status) {
 }
 
 void refreshIfChanged() {
-  const DeskStatus nextStatus = loadDeskStatus();
+  DeskStatus nextStatus;
+  if (!loadDeskStatus(nextStatus)) {
+    if (hasRenderedStatus) {
+      Serial.println(F("Keeping the last displayed status."));
+      return;
+    }
+
+    Serial.println(F("Using fallback status for first render."));
+    nextStatus = fallbackDeskStatus();
+  }
+
   if (hasRenderedStatus && sameStatus(currentStatus, nextStatus)) {
     Serial.println(F("Status unchanged; display refresh skipped."));
     return;

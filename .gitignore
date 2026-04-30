@@ -2,6 +2,9 @@
 
 # Local Python/PlatformIO environments and generated firmware outputs.
 .venv/
+.uv-cache/
+.pycache/
+.gws/
 .pio/
 .platformio/
 
@@ -11,3 +14,6 @@
 .vscode/launch.json
 .vscode/ipch/
 compile_commands.json
+
+# Private local device and Google endpoint config.
+include/config.local.h

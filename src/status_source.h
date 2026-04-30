@@ -12,6 +12,8 @@ struct DeskStatus {
   String bookedBy;
 };
 
-// Keep this as the only public data-source function. When remote updates are
-// added, this can fetch JSON from Wi-Fi without changing the display renderer.
-DeskStatus loadDeskStatus();
+DeskStatus fallbackDeskStatus();
+
+// Loads the latest status into status. Returns false when the remote source is
+// unreachable or invalid, so callers can keep the last known display.
+bool loadDeskStatus(DeskStatus& status);
