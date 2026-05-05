@@ -43,30 +43,42 @@ Notes:
 
 From this repository:
 
+You only need to build and upload when flashing firmware to the ESP32-S3:
+
+- First-time setup.
+- After changing the firmware code.
+- After changing local firmware config such as Wi-Fi credentials, the Apps Script URL, token, desk ID, wiring pins, or display behavior.
+
+For normal daily use, do not run these commands. Plug the ESP32-S3 into USB power and it boots the already-uploaded firmware, connects to Wi-Fi, checks the Google Sheet endpoint, and refreshes the display when the status changes.
+
 1. Build once. The board does not need to be connected for this step. If you have not configured remote updates yet, the firmware uses the fallback status.
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run
 ```
+
+Use this `uv run --with platformio` command form for PlatformIO actions. On this setup, the direct `.venv/bin/platformio` launcher can be killed by macOS before PlatformIO starts.
 
 2. Connect the ESP32-S3 to your laptop with USB. USB powers both the ESP32 and the display while testing.
 
 3. Upload the firmware:
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run -t upload
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run -t upload
 ```
 
-4. If upload fails, put the board in bootloader mode and retry:
+4. If upload fails with `Failed to connect to ESP32-S3: No serial data received`, put the board in bootloader mode and retry:
 
 ```text
-Hold BOOT -> tap RESET -> release BOOT -> run the upload command again
+Hold BOOT, tap RESET once, keep holding BOOT, run the upload command, then release BOOT when the terminal shows "Writing at".
 ```
+
+If that still fails, unplug USB, hold `BOOT`, plug USB back in while still holding `BOOT`, run the upload command, then release `BOOT` when writing starts. Also confirm you are using a USB data cable, not a charge-only cable.
 
 5. Open the serial monitor:
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio device monitor
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio device monitor
 ```
 
 Expected logs include `Desk e-paper status display starting.`, `Desk status: taken by Sofia`, and `Display updated.`
@@ -78,7 +90,7 @@ TAKEN
 Sofia
 ```
 
-`PLATFORMIO_CORE_DIR=.platformio` keeps PlatformIO's downloaded packages inside this repo. The directory is ignored by Git.
+`PLATFORMIO_CORE_DIR=.platformio` and `UV_CACHE_DIR=.uv-cache` keep generated packages inside this repo. Both directories are ignored by Git.
 
 ## Remote Status Setup
 
@@ -99,6 +111,10 @@ Use `TRUE` for a free desk. Use `FALSE` and a name for a taken desk.
 4. In the Sheet, open `Extensions -> Apps Script`.
 
 5. Replace the default script with the contents of `google/apps_script/Code.js`, then save.
+
+   The `@OnlyCurrentDoc` annotation at the top of the script intentionally limits the script to the current spreadsheet.
+
+   Optional but recommended: in Apps Script, open `Project Settings`, enable `Show "appsscript.json" manifest file in editor`, then replace the manifest contents with `google/apps_script/appsscript.json`. This explicitly sets the OAuth scope to `https://www.googleapis.com/auth/spreadsheets.currentonly`, which means the script can access only the spreadsheet it is attached to.
 
 6. Deploy it:
 
@@ -134,19 +150,21 @@ The firmware verifies the Google HTTPS certificate using an embedded Google Trus
 {"ok":true,"desk_id":"desk-1","available":false,"booked_by":"Sofia"}
 ```
 
-11. Build and upload again:
+11. Build and upload again. This flashes the Wi-Fi, Apps Script URL, token, and remote-status code into the ESP32-S3:
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run -t upload
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run -t upload
 ```
 
 12. Open the serial monitor:
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio device monitor
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio device monitor
 ```
 
 Expected remote logs include `Wi-Fi connected.`, `Desk status: taken by Sofia`, and `Display updated.`
+
+After this upload succeeds, remote status updates do not require the laptop or another upload. Change the Google Sheet and keep the ESP32-S3 powered; the firmware checks the endpoint every 60 seconds and redraws only when the status changes.
 
 If `Anyone` is not available in the deployment access menu, the ESP32 will not be able to call this endpoint because it cannot complete Google login. Use a Google account or workspace where public web app access is allowed, or switch to a different backend.
 
@@ -166,7 +184,7 @@ To change the fallback, edit `fallbackDeskStatus()` in `src/status_source.cpp`.
 1. Build without the board connected:
 
    ```sh
-   PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run
+   env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run
    ```
 
 2. Connect the display using the wiring table above. Double-check `3V3`, `GND`, and the numbered signal pins.
@@ -174,15 +192,15 @@ To change the fallback, edit `fallbackDeskStatus()` in `src/status_source.cpp`.
 3. Upload:
 
    ```sh
-   PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run -t upload
+   env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run -t upload
    ```
 
-4. If upload fails, hold the board's `BOOT` button, tap `RESET`, release `BOOT`, and run the upload command again.
+4. If upload fails with `Failed to connect to ESP32-S3: No serial data received`, hold the board's `BOOT` button, tap `RESET`, keep holding `BOOT`, run the upload command again, then release `BOOT` when the terminal shows `Writing at`.
 
 5. Open serial monitor:
 
    ```sh
-   PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio device monitor
+   env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio device monitor
    ```
 
 6. Confirm the screen refreshes and shows `TAKEN` / `Sofia`.
@@ -197,10 +215,12 @@ To change the fallback, edit `fallbackDeskStatus()` in `src/status_source.cpp`.
 
 ## Refresh the Display
 
-After changing the code, rebuild and upload. Uploading restarts the ESP32 and redraws the display:
+For remote status changes, edit the Google Sheet and wait up to 60 seconds. The ESP32-S3 does not need to be connected to the laptop, and you do not need to run `platformio run` or `platformio run -t upload`.
+
+After changing firmware code or local firmware config, rebuild and upload. Uploading restarts the ESP32 and redraws the display:
 
 ```sh
-PLATFORMIO_CORE_DIR=.platformio .venv/bin/platformio run -t upload
+env UV_CACHE_DIR=.uv-cache PLATFORMIO_CORE_DIR=.platformio uv run --with platformio platformio run -t upload
 ```
 
 To force a redraw without changing code, press the ESP32-S3 `RESET` button.
