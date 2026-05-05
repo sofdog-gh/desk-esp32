@@ -95,7 +95,7 @@ String urlEncode(const String& value) {
   for (size_t index = 0; index < value.length(); index += 1) {
     const unsigned char current = static_cast<unsigned char>(value.charAt(index));
     if (isalnum(current) || current == '-' || current == '_' || current == '.' || current == '~') {
-      encoded += current;
+      encoded += static_cast<char>(current);
     } else {
       encoded += '%';
       encoded += hex[(current >> 4) & 0x0F];
