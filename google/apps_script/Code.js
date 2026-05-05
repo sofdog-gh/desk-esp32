@@ -1,3 +1,7 @@
+/**
+ * @OnlyCurrentDoc
+ */
+
 const STATUS_SHEET_NAME = 'Status';
 const CONFIG_SHEET_NAME = 'Config';
 const TOKEN_KEY = 'token';
